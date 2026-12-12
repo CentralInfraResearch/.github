@@ -142,6 +142,11 @@ A proposed creation is conditional, never an apply command.
 | 06 | test_runner.py rejects zero/skipped tests. See PR head checks, plan and runbook. No prior .github CI existed. |
 | 07 | test_only_get_and_no_raw_error, test_pagination_not_empty and manual diff review. No apply implementation. |
 
+The accepted collector returned `UNKNOWN / unsupported` for the recorded
+active ruleset response before PILOT-FIX-001. The current fixture replay and
+live read-back evidence, including digests, are documented in
+[`fixture/`](../fixture/README.md). Current regression count: 54.
+
 ## Separate activation and recovery (AC06–07)
 
 See [operational inputs and evidence](OPERATIONAL.md) for FIX-001.

@@ -1,0 +1,7 @@
+{
+  "collector_base": "07be4c1ad07ae56e7b1167037477f997836e13f1",
+  "fixture": "ruleset-response.json",
+  "fixture_sha256": "32b34ce01072c244b25aa0fc6037632cfa171094797a645e8b6e5d424f686524",
+  "normalized_rules": "UNKNOWN",
+  "reason": "unsupported"
+}

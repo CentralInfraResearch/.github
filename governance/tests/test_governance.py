@@ -22,7 +22,11 @@ def fixture():
         row["classic"] = dict(present=False, admins=False)
         row["main"]["protected"] = True
         rules = [dict(type="deletion"), dict(type="non_fast_forward"),
-                 dict(type="pull_request", approvals=0, extra=False, merge=True)]
+                 dict(type="pull_request", approvals=0, extra=False, merge=True,
+                      dismissal_restriction=dict(present=True, enabled=False,
+                                                 allowed_actors=[], effect="inactive"),
+                      extra_approval=dict(present=True, configured=True,
+                                          effect="inactive", condition=None))]
         if name != ".github":
             rules.append(dict(type="required_status_checks", strict=True,
                               checks=[dict(context="integrity", app=15368)]))

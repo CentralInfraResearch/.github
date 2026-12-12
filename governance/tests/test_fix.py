@@ -1,5 +1,6 @@
 """Contract projections and scoped preconditions. No live network calls."""
 import copy
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -21,6 +22,8 @@ PARAMETERS = {
     "required_approving_review_count": 0,
     "required_review_thread_resolution": False,
     "required_reviewers": [],
+    "dismissal_restriction": {"enabled": False, "allowed_actors": []},
+    "require_extra_approval_for_unattributed_changes": False,
 }
 
 
@@ -32,7 +35,11 @@ def normalize(parameters):
 class ContractTests(unittest.TestCase):
     def test_explicit_control(self):
         self.assertEqual(normalize(PARAMETERS),
-                         dict(type="pull_request", approvals=0, extra=False, merge=True))
+                         dict(type="pull_request", approvals=0, extra=False, merge=True,
+                              dismissal_restriction=dict(present=True, enabled=False,
+                                                         allowed_actors=[], effect="inactive"),
+                              extra_approval=dict(present=True, configured=False,
+                                                 effect="inactive", condition=None)))
         self.assertFalse(normalize(dict(PARAMETERS, allowed_merge_methods=["squash"]))["merge"])
 
     def test_missing_methods(self):
@@ -55,6 +62,71 @@ class ContractTests(unittest.TestCase):
                     reviewer=dict(id=7, type="Team"))
         self.assertEqual(normalize(dict(PARAMETERS, required_reviewers=[team])),
                          {"unknown": "unsupported"})
+
+    def test_saved_live_ruleset_fixture(self):
+        fixture_path = Path(__file__).parents[2] / "fixture" / "ruleset-response.json"
+        data = json.loads(fixture_path.read_text())
+        pr = next(rule for rule in data["rules"] if rule["type"] == "pull_request")
+        result = normalize(pr["parameters"])
+        self.assertEqual(result["extra_approval"],
+                         dict(present=True, configured=True, effect="inactive", condition=None))
+        self.assertEqual(result["dismissal_restriction"],
+                         dict(present=True, enabled=False, allowed_actors=[], effect="inactive"))
+        recorded = json.loads((fixture_path.parent / "original-result.json").read_text())
+        self.assertEqual(recorded["collector_base"], "07be4c1ad07ae56e7b1167037477f997836e13f1")
+        self.assertEqual(recorded["normalized_rules"], "UNKNOWN")
+        self.assertEqual(recorded["reason"], "unsupported")
+        live_path = fixture_path.parent / "live-readback.json"
+        live = json.loads(live_path.read_text())
+        live_pr = next(rule for rule in live["rules"] if rule["type"] == "pull_request")
+        live_result = json.loads((fixture_path.parent / "live-result.json").read_text())
+        self.assertEqual(hashlib.sha256(live_path.read_bytes()).hexdigest(),
+                         live_result["api_sha256"])
+        self.assertEqual(collect.normalize(live_pr), live_result["normalized_pull_request"])
+        self.assertEqual(live["id"], live_result["ruleset_id"])
+
+    def test_extra_approval_effect_depends_on_approval_count(self):
+        enabled = dict(PARAMETERS, require_extra_approval_for_unattributed_changes=True)
+        self.assertEqual(normalize(enabled)["extra_approval"],
+                         dict(present=True, configured=True, effect="inactive", condition=None))
+        enabled["required_approving_review_count"] = 1
+        self.assertEqual(normalize(enabled)["extra_approval"],
+                         dict(present=True, configured=True, effect="contextual",
+                              condition="copilot_without_human_collaborator"))
+        disabled = dict(PARAMETERS, required_approving_review_count=1)
+        self.assertEqual(normalize(disabled)["extra_approval"],
+                         dict(present=True, configured=False, effect="inactive", condition=None))
+
+    def test_enabled_dismissal_restriction_is_preserved(self):
+        params = dict(PARAMETERS, dismissal_restriction={
+            "enabled": True, "allowed_actors": [{"id": 7, "type": "Team"}]})
+        self.assertEqual(normalize(params)["dismissal_restriction"],
+                         dict(present=True, enabled=True,
+                              allowed_actors=[{"id": 7, "type": "Team"}],
+                              effect="active"))
+
+    def test_new_parameter_invalid_values_are_unknown(self):
+        cases = [
+            dict(dismissal_restriction=None),
+            dict(dismissal_restriction={"enabled": 0, "allowed_actors": []}),
+            dict(dismissal_restriction={"enabled": False, "allowed_actors": None}),
+            dict(dismissal_restriction={"enabled": False, "allowed_actors": [], "other": True}),
+            dict(dismissal_restriction={"enabled": True,
+                                        "allowed_actors": [{"id": "7", "type": "Team"}]}),
+            dict(require_extra_approval_for_unattributed_changes="true"),
+            dict(unrecognized_future_parameter=False),
+        ]
+        for update in cases:
+            with self.subTest(update=update):
+                self.assertEqual(normalize(dict(PARAMETERS, **update)),
+                                 {"unknown": "response" if "unrecognized_future_parameter" not in update
+                                  else "unsupported"})
+
+    def test_missing_new_parameters_remain_distinguishable(self):
+        params = dict(PARAMETERS)
+        del params["dismissal_restriction"]
+        del params["require_extra_approval_for_unattributed_changes"]
+        self.assertEqual(normalize(params), {"unknown": "unsupported"})
 
     def test_effective_missing_methods(self):
         params = dict(PARAMETERS)
