@@ -33,6 +33,20 @@ def normalize(parameters):
 
 
 class ContractTests(unittest.TestCase):
+    def test_api_fixture_raw_byte_digests(self):
+        root = Path(__file__).parents[2] / "fixture"
+        expected = {
+            "ruleset-response.json": "32b34ce01072c244b25aa0fc6037632cfa171094797a645e8b6e5d424f686524",
+            "live-readback.json": "db5cfbc6e515cdf25941a94b4ffdb3b5d569bbc6c6871f3f700c94820a3c3cb2",
+        }
+        for name, digest in expected.items():
+            with self.subTest(file=name):
+                self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), digest)
+                self.assertEqual((root / (name.removesuffix(".json") + ".sha256")).read_text(),
+                                 f"{digest}  {name}\n")
+        original = json.loads((root / "original-result.json").read_text())
+        self.assertEqual(original["fixture_sha256"], expected["ruleset-response.json"])
+
     def test_explicit_control(self):
         self.assertEqual(normalize(PARAMETERS),
                          dict(type="pull_request", approvals=0, extra=False, merge=True,
@@ -156,6 +170,28 @@ class OperationalTests(unittest.TestCase):
         self.at = "2026-12-12T19:30:00Z"
         self.branch = dict(name="main", protected=False, commit=dict(sha=self.pins[self.name]))
         self.evidence = self.capture()
+
+    def test_saved_full_operational_inventory_and_audit(self):
+        root = Path(__file__).parents[2] / "fixture" / "operational"
+        pins_path = root / "revisions.json"
+        snapshot_path = root / "snapshot.json"
+        recorded = json.loads((root / "sha256.json").read_text())
+        for name in ("revisions.json", "snapshot.json", "audit.txt"):
+            self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(),
+                             recorded[name])
+        snapshot = audit.load(snapshot_path)
+        self.assertEqual(snapshot["repositories"]["merkle-ci"]["main"]["protected"], True)
+        self.assertEqual(len(snapshot["repositories"]["merkle-ci"]["local"]), 1)
+        self.assertEqual(len(snapshot["repositories"]["merkle-ci"]["effective"]), 4)
+        with tempfile.TemporaryDirectory() as external_dir:
+            external_pins = Path(external_dir) / "revisions.json"
+            external_pins.write_bytes(pins_path.read_bytes())
+            report = audit.audit(snapshot, external_pins)
+        target = report["merkle-ci"]
+        self.assertEqual(target["status"], "UNKNOWN")
+        self.assertEqual(target["drift"], [])
+        self.assertEqual(target["unknown"], ["classic:HTTP_404", "org:HTTP_403"])
+        self.assertEqual(audit.render(report) + "\n", (root / "audit.txt").read_text())
 
     def capture(self):
         with patch.object(collect, "get", side_effect=[[self.branch], [], [], []]) as calls, \

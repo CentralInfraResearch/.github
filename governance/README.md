@@ -145,7 +145,7 @@ A proposed creation is conditional, never an apply command.
 The accepted collector returned `UNKNOWN / unsupported` for the recorded
 active ruleset response before PILOT-FIX-001. The current fixture replay and
 live read-back evidence, including digests, are documented in
-[`fixture/`](../fixture/README.md). Current regression count: 54.
+[`fixture/`](../fixture/README.md). Current regression count: 56.
 
 ## Separate activation and recovery (AC06–07)
 

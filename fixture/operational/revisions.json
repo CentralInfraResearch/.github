@@ -1,0 +1,9 @@
+{
+  "research-core": "2eaedc0a679dbf62988c8770b7fd07c91c34fa6f",
+  "merkle-ci": "5c79af3a6c1d7141efcd91c872279240a2ed1ce4",
+  "semantic-primitives": "a6b983262ab10cf6868b71c71f5ae4b7d57af0bd",
+  "semantic-state": "e655f74328c416abc690fda1cd03dc59132b1061",
+  "verifiable-state-transitions": "ef02e8c771b9bad25f769c70b499ad5d11f04f1a",
+  "agentic-engineering": "dfdf2759cd24c08dd4188c2345752fc2a75120f5",
+  ".github": "07be4c1ad07ae56e7b1167037477f997836e13f1"
+}

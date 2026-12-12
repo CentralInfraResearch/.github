@@ -2,8 +2,8 @@
 
 `ruleset-response.json` is the recorded positive GitHub REST response for
 `GET /repos/CentralInfraResearch/merkle-ci/rulesets/29379720` taken during the
-pilot review. Its canonical JSON SHA-256 is recorded in
-`ruleset-response.sha256`. The original accepted collector at
+pilot review. The SHA-256 of the exact file bytes is recorded in
+`ruleset-response.sha256`; no JSON canonicalization is applied. The original accepted collector at
 `07be4c1ad07ae56e7b1167037477f997836e13f1` was run against this response before
 implementation changes and returned `UNKNOWN / unsupported`, recorded in
 `original-result.json`.
@@ -24,3 +24,11 @@ documents the dismissal restriction's `enabled` flag and allowed actor
 identifiers/types in the [REST rules contract](https://docs.github.com/en/rest/repos/rules).
 The fixture remains evidence of the observed platform response; it does not
 authenticate its source or establish organization-wide completeness.
+
+## Full operational replay
+
+[`operational/`](operational/README.md) contains the seven-repository
+GET-only snapshot, external revision map as provenance, deterministic audit
+output and file digests. The offline test copies the revision map outside the
+checkout before invoking the audit, as required by the operational-input
+boundary.

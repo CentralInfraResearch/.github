@@ -1,0 +1,326 @@
+{
+  "observed": "2026-12-12T22:33:15.960027+00:00",
+  "operational_pins_sha256": "41a004c4f8279283e9b6045a0f6f9d0230103326db2251974cf20abf60991215",
+  "org": {
+    "unknown": "HTTP_403"
+  },
+  "repositories": {
+    ".github": {
+      "checks": [
+        {
+          "app": 15368,
+          "name": "governance",
+          "result": "success",
+          "slug": "github-actions"
+        }
+      ],
+      "classic": {
+        "unknown": "HTTP_404"
+      },
+      "effective": [],
+      "inherited": [],
+      "local": [],
+      "main": {
+        "protected": false,
+        "sha": "07be4c1ad07ae56e7b1167037477f997836e13f1"
+      },
+      "repo": {
+        "admin": true,
+        "archived": false,
+        "default": "main",
+        "merge": true,
+        "push": true,
+        "visibility": "public"
+      },
+      "workflows": {
+        ".github/workflows/governance.yml": false
+      }
+    },
+    "agentic-engineering": {
+      "checks": [
+        {
+          "app": 15368,
+          "name": "integrity",
+          "result": "success",
+          "slug": "github-actions"
+        }
+      ],
+      "classic": {
+        "unknown": "HTTP_404"
+      },
+      "effective": [],
+      "inherited": [],
+      "local": [],
+      "main": {
+        "protected": false,
+        "sha": "dfdf2759cd24c08dd4188c2345752fc2a75120f5"
+      },
+      "repo": {
+        "admin": true,
+        "archived": false,
+        "default": "main",
+        "merge": true,
+        "push": true,
+        "visibility": "public"
+      },
+      "workflows": {
+        ".github/workflows/research-integrity.yml": true
+      }
+    },
+    "merkle-ci": {
+      "checks": [
+        {
+          "app": 15368,
+          "name": "integrity",
+          "result": "success",
+          "slug": "github-actions"
+        }
+      ],
+      "classic": {
+        "unknown": "HTTP_404"
+      },
+      "effective": [
+        {
+          "id": 29379720,
+          "rule": {
+            "type": "deletion"
+          },
+          "source": "Repository"
+        },
+        {
+          "id": 29379720,
+          "rule": {
+            "type": "non_fast_forward"
+          },
+          "source": "Repository"
+        },
+        {
+          "id": 29379720,
+          "rule": {
+            "approvals": 0,
+            "dismissal_restriction": {
+              "allowed_actors": [],
+              "effect": "inactive",
+              "enabled": false,
+              "present": true
+            },
+            "extra": false,
+            "extra_approval": {
+              "condition": null,
+              "configured": true,
+              "effect": "inactive",
+              "present": true
+            },
+            "merge": true,
+            "type": "pull_request"
+          },
+          "source": "Repository"
+        },
+        {
+          "id": 29379720,
+          "rule": {
+            "checks": [
+              {
+                "app": 15368,
+                "context": "integrity"
+              }
+            ],
+            "strict": true,
+            "type": "required_status_checks"
+          },
+          "source": "Repository"
+        }
+      ],
+      "inherited": [],
+      "local": [
+        {
+          "bypass": 0,
+          "enforcement": "active",
+          "exclude": [],
+          "id": 29379720,
+          "include": [
+            "refs/heads/main"
+          ],
+          "name": "cir-main-v1",
+          "rules": [
+            {
+              "type": "deletion"
+            },
+            {
+              "type": "non_fast_forward"
+            },
+            {
+              "approvals": 0,
+              "dismissal_restriction": {
+                "allowed_actors": [],
+                "effect": "inactive",
+                "enabled": false,
+                "present": true
+              },
+              "extra": false,
+              "extra_approval": {
+                "condition": null,
+                "configured": true,
+                "effect": "inactive",
+                "present": true
+              },
+              "merge": true,
+              "type": "pull_request"
+            },
+            {
+              "checks": [
+                {
+                  "app": 15368,
+                  "context": "integrity"
+                }
+              ],
+              "strict": true,
+              "type": "required_status_checks"
+            }
+          ],
+          "target": "branch"
+        }
+      ],
+      "main": {
+        "protected": true,
+        "sha": "5c79af3a6c1d7141efcd91c872279240a2ed1ce4"
+      },
+      "repo": {
+        "admin": true,
+        "archived": false,
+        "default": "main",
+        "merge": true,
+        "push": true,
+        "visibility": "public"
+      },
+      "workflows": {
+        ".github/workflows/research-integrity.yml": true
+      }
+    },
+    "research-core": {
+      "checks": [
+        {
+          "app": 15368,
+          "name": "integrity",
+          "result": "success",
+          "slug": "github-actions"
+        }
+      ],
+      "classic": {
+        "unknown": "HTTP_404"
+      },
+      "effective": [],
+      "inherited": [],
+      "local": [],
+      "main": {
+        "protected": false,
+        "sha": "2eaedc0a679dbf62988c8770b7fd07c91c34fa6f"
+      },
+      "repo": {
+        "admin": true,
+        "archived": false,
+        "default": "main",
+        "merge": true,
+        "push": true,
+        "visibility": "public"
+      },
+      "workflows": {
+        ".github/workflows/research-core-integrity.yml": true
+      }
+    },
+    "semantic-primitives": {
+      "checks": [
+        {
+          "app": 15368,
+          "name": "integrity",
+          "result": "success",
+          "slug": "github-actions"
+        }
+      ],
+      "classic": {
+        "unknown": "HTTP_404"
+      },
+      "effective": [],
+      "inherited": [],
+      "local": [],
+      "main": {
+        "protected": false,
+        "sha": "a6b983262ab10cf6868b71c71f5ae4b7d57af0bd"
+      },
+      "repo": {
+        "admin": true,
+        "archived": false,
+        "default": "main",
+        "merge": true,
+        "push": true,
+        "visibility": "public"
+      },
+      "workflows": {
+        ".github/workflows/research-integrity.yml": true
+      }
+    },
+    "semantic-state": {
+      "checks": [
+        {
+          "app": 15368,
+          "name": "integrity",
+          "result": "success",
+          "slug": "github-actions"
+        }
+      ],
+      "classic": {
+        "unknown": "HTTP_404"
+      },
+      "effective": [],
+      "inherited": [],
+      "local": [],
+      "main": {
+        "protected": false,
+        "sha": "e655f74328c416abc690fda1cd03dc59132b1061"
+      },
+      "repo": {
+        "admin": true,
+        "archived": false,
+        "default": "main",
+        "merge": true,
+        "push": true,
+        "visibility": "public"
+      },
+      "workflows": {
+        ".github/workflows/research-integrity.yml": true
+      }
+    },
+    "verifiable-state-transitions": {
+      "checks": [
+        {
+          "app": 15368,
+          "name": "integrity",
+          "result": "success",
+          "slug": "github-actions"
+        }
+      ],
+      "classic": {
+        "unknown": "HTTP_404"
+      },
+      "effective": [],
+      "inherited": [],
+      "local": [],
+      "main": {
+        "protected": false,
+        "sha": "ef02e8c771b9bad25f769c70b499ad5d11f04f1a"
+      },
+      "repo": {
+        "admin": true,
+        "archived": false,
+        "default": "main",
+        "merge": true,
+        "push": true,
+        "visibility": "public"
+      },
+      "workflows": {
+        ".github/workflows/research-integrity.yml": true
+      }
+    }
+  },
+  "version": 1
+}
