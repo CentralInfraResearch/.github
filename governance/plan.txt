@@ -1,0 +1,21 @@
+merkle-ci UNKNOWN HOLD_PROPOSE_CREATE
+  drift: effective:PR, effective:deletion, effective:force-push, effective:required-check, local:missing-or-extra, unprotected
+  unknown: classic:HTTP_404, org:HTTP_403
+semantic-primitives UNKNOWN HOLD_PROPOSE_CREATE
+  drift: effective:PR, effective:deletion, effective:force-push, effective:required-check, local:missing-or-extra, unprotected
+  unknown: classic:HTTP_404, org:HTTP_403
+semantic-state UNKNOWN HOLD_PROPOSE_CREATE
+  drift: effective:PR, effective:deletion, effective:force-push, effective:required-check, local:missing-or-extra, unprotected
+  unknown: classic:HTTP_404, org:HTTP_403
+verifiable-state-transitions UNKNOWN HOLD_PROPOSE_CREATE
+  drift: effective:PR, effective:deletion, effective:force-push, effective:required-check, local:missing-or-extra, unprotected
+  unknown: classic:HTTP_404, org:HTTP_403
+agentic-engineering UNKNOWN HOLD_PROPOSE_CREATE
+  drift: effective:PR, effective:deletion, effective:force-push, effective:required-check, local:missing-or-extra, unprotected
+  unknown: classic:HTTP_404, org:HTTP_403
+research-core UNKNOWN HOLD_PROPOSE_CREATE
+  drift: effective:PR, effective:deletion, effective:force-push, effective:required-check, local:missing-or-extra, unprotected
+  unknown: classic:HTTP_404, org:HTTP_403
+.github UNKNOWN HOLD_PROPOSE_CREATE
+  drift: effective:PR, effective:deletion, effective:force-push, local:missing-or-extra, unprotected
+  unknown: classic:HTTP_404, org:HTTP_403
