@@ -1,0 +1,71 @@
+{
+  "_links": {
+    "html": {
+      "href": "https://github.com/CentralInfraResearch/merkle-ci/rules/29379720"
+    },
+    "self": {
+      "href": "https://api.github.com/repos/CentralInfraResearch/merkle-ci/rulesets/29379720"
+    }
+  },
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "refs/heads/main"
+      ]
+    }
+  },
+  "created_at": "2026-12-12T21:06:04.863+01:00",
+  "current_user_can_bypass": "never",
+  "enforcement": "active",
+  "id": 29379720,
+  "name": "cir-main-v1",
+  "node_id": "RRS_lACqUmVwb3NpdG9yec5Yya57zgHATIg",
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "parameters": {
+        "allowed_merge_methods": [
+          "merge",
+          "squash",
+          "rebase"
+        ],
+        "dismiss_stale_reviews_on_push": false,
+        "dismissal_restriction": {
+          "allowed_actors": [],
+          "enabled": false
+        },
+        "require_code_owner_review": false,
+        "require_extra_approval_for_unattributed_changes": true,
+        "require_last_push_approval": false,
+        "required_approving_review_count": 0,
+        "required_review_thread_resolution": false,
+        "required_reviewers": []
+      },
+      "type": "pull_request"
+    },
+    {
+      "parameters": {
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "integrity",
+            "integration_id": 15368
+          }
+        ],
+        "strict_required_status_checks_policy": true
+      },
+      "type": "required_status_checks"
+    }
+  ],
+  "source": "CentralInfraResearch/merkle-ci",
+  "source_type": "Repository",
+  "target": "branch",
+  "updated_at": "2026-12-12T21:06:04.941+01:00"
+}

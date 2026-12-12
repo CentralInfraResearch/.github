@@ -63,7 +63,9 @@ def desired():
                           "dismiss_stale_reviews_on_push": False,
                           "require_code_owner_review": False,
                           "require_last_push_approval": False,
-                          "required_review_thread_resolution": False}}]},
+                          "required_review_thread_resolution": False,
+                          "dismissal_restriction": {"enabled": False, "allowed_actors": []},
+                          "require_extra_approval_for_unattributed_changes": True}}]},
         "append_except": ".github",
         "additional_rule": {"type": "required_status_checks", "parameters": {
             "strict_required_status_checks_policy": True,
@@ -94,9 +96,35 @@ def shape(value, spec, path):
 def rule(value, path):
     require(type(value) is dict and type(value.get("type")) is str, path)
     fields = {
-        "pull_request": dict(approvals=int, extra=bool, merge=bool),
+        "pull_request": dict(approvals=int, extra=bool, merge=bool,
+                             dismissal_restriction=dismissal_projection,
+                             extra_approval=extra_approval_projection),
         "required_status_checks": dict(strict=bool, checks=[dict(context=str, app=app_id)])}
     shape(value, dict(type=str, **fields.get(value["type"], {})), path)
+
+
+def dismissal_projection(value, path):
+    shape(value, dict(present=bool, enabled=bool, allowed_actors=list, effect=str), path)
+    require(value["present"], path)
+    require(value["effect"] == ("active" if value["enabled"] else "inactive"), path)
+    require(all(type(actor) is dict and actor.keys() == {"id", "type"} and
+                type(actor["id"]) is int and actor["id"] > 0 and
+                actor["type"] in ("User", "Team", "IntegrationInstallation", "RepositoryRole")
+                for actor in value["allowed_actors"]), path)
+
+
+def extra_approval_projection(value, path):
+    require(type(value) is dict and value.keys() ==
+            {"present", "configured", "effect", "condition"}, path)
+    for key in ("present", "configured"):
+        require(type(value[key]) is bool, path)
+    require(type(value["effect"]) is str, path)
+    require(value["condition"] is None or type(value["condition"]) is str, path)
+    require(value["present"], path)
+    require(value["effect"] in ("inactive", "contextual"), path)
+    require(value["condition"] == ("copilot_without_human_collaborator"
+                                    if value["effect"] == "contextual" else None), path)
+    require(value["effect"] != "contextual" or value["configured"], path)
 
 
 def app_id(value, path):
@@ -192,7 +220,11 @@ def compare(name, row, sha, org_issue, policy):
         test(("required_status_checks" in kinds) == strict, "required-check")
         for r in rules:
             if r["type"] == "pull_request":
-                test(r["approvals"] == 0 and not r["extra"] and r["merge"], "PR-settings")
+                dismissal = r["dismissal_restriction"]
+                extra_approval = r["extra_approval"]
+                test(r["approvals"] == 0 and not r["extra"] and r["merge"] and
+                     dismissal["effect"] == "inactive" and
+                     extra_approval["effect"] == "inactive", "PR-settings")
             elif r["type"] == "required_status_checks":
                 test(r["strict"], "strict")
                 test(r["checks"] == checks, "context-or-app")

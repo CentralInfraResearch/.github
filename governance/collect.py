@@ -127,7 +127,8 @@ def normalize(rule):
         if not flags <= p.keys() or any(type(p[k]) is not bool for k in flags):
             raise Unavailable("response")
         if set(p) - flags - {"required_approving_review_count", "allowed_merge_methods",
-                             "required_reviewers"}:
+                             "required_reviewers", "dismissal_restriction",
+                             "require_extra_approval_for_unattributed_changes"}:
             raise Unavailable("unsupported")
         methods = array(p["allowed_merge_methods"])
         if (not methods or any(m not in ("merge", "squash", "rebase") for m in methods)
@@ -141,8 +142,38 @@ def normalize(rule):
         reviewers = array(p["required_reviewers"]) if "required_reviewers" in p else []
         if reviewers:
             raise Unavailable("unsupported")
+        # These fields are present in current GitHub ruleset responses. Keep
+        # configuration separate from effective behavior: extra approval is
+        # inert at zero required approvals but must remain observable.
+        if "dismissal_restriction" not in p or \
+                "require_extra_approval_for_unattributed_changes" not in p:
+            raise Unavailable("unsupported")
+        dismissal = p["dismissal_restriction"]
+        if not isinstance(dismissal, dict) or set(dismissal) != {"enabled", "allowed_actors"}:
+            raise Unavailable("response")
+        if type(dismissal["enabled"]) is not bool:
+            raise Unavailable("response")
+        actors = array(dismissal["allowed_actors"])
+        if any(type(actor) is not dict or set(actor) != {"id", "type"} or
+               type(actor["id"]) is not int or actor["id"] <= 0 or
+               actor["type"] not in ("User", "Team", "IntegrationInstallation", "RepositoryRole")
+               for actor in actors):
+            raise Unavailable("response")
+        extra_present = True
+        extra_configured = p["require_extra_approval_for_unattributed_changes"]
+        if type(extra_configured) is not bool:
+            raise Unavailable("response")
         return dict(type=kind, approvals=count, extra=any(p[k] for k in flags),
-                    merge="merge" in methods)
+                    merge="merge" in methods,
+                    dismissal_restriction=dict(present="dismissal_restriction" in p,
+                                               enabled=dismissal["enabled"],
+                                               allowed_actors=actors,
+                                               effect="active" if dismissal["enabled"] else "inactive"),
+                    extra_approval=dict(present=extra_present, configured=extra_configured,
+                                        effect=("inactive" if count == 0 else
+                                                "contextual" if extra_configured else "inactive"),
+                                        condition=("copilot_without_human_collaborator"
+                                                   if count > 0 and extra_configured else None)))
     if kind == "required_status_checks":
         p = rule["parameters"]
         if set(p) - {"required_status_checks", "strict_required_status_checks_policy",

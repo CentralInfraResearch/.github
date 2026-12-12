@@ -128,6 +128,29 @@ stand for an empty list. At fe545b7, missing methods, ["merge", 42] and
 null reviewers each produced merge=true and extra=false. The new collector
 reports response unknowns instead. No live rule was created to test this.
 
+## PILOT-FIX-001 · Live pull-request parameter projection
+
+The recorded response for active ruleset `29379720` is in
+[`fixture/`](../fixture/README.md), with SHA-256 files and a separately recorded
+pre-fix result. Running the accepted `07be4c1` collector against that response
+returned `UNKNOWN / unsupported`. The patched collector was also run against a
+fresh read-only GET of the same active ruleset. It preserves parameter presence
+and configuration separately from semantic effect:
+
+- Disabled `dismissal_restriction` is represented as present, disabled, and
+  inactive. Enabled restrictions remain represented as active, including the
+  allowed actor list.
+- `require_extra_approval_for_unattributed_changes=true` remains recorded. It
+  is inactive when required approvals are zero; with a positive count, it is
+  contextual to Copilot opening a PR without a human collaborator, per the
+  [GitHub REST contract](https://docs.github.com/en/rest/repos/rules).
+- Missing fields, malformed values, and unrecognized parameter names remain
+  UNKNOWN. In particular, absent fields are not treated as disabled defaults.
+
+The live ruleset was not changed. This projection establishes only the
+repository-level ruleset response and does not resolve organization inventory
+UNKNOWNs.
+
 ## Regression trace
 
 - F001: test_self_pin_and_replay_separation, test_wrong_pins,
@@ -143,7 +166,21 @@ ChatGPT reported F001–F003 on review. Codex reproduced them at fe545b7.
 The original 31 tests passed after normalization changes. The first expanded
 run failed one of 49 tests because isolated Python could not import the
 readiness module. Explicit script-directory resolution fixed the CLI.
-The next run passed all 49. No operational review or settings change followed.
+The next run passed all 49. At that time, no operational review or settings
+change followed.
+
+## CIR-GOV-PILOT-F001 · Ruleset parameter projection
+
+The active merkle-ci ruleset returned `dismissal_restriction` and
+`require_extra_approval_for_unattributed_changes`, neither of which the
+accepted collector at `07be4c1` modeled. The saved response reproduced
+`UNKNOWN / unsupported` before the correction. The corrected collector
+preserves each parameter's presence and configured value, and computes its
+effect separately. Regression controls cover absent and malformed fields,
+unknown parameters, enabled dismissal restriction, and zero/nonzero approval
+counts. The live ruleset was read again with GET only and its ID, active state,
+and normalized parameters matched the saved result. Organization inventory
+remains UNKNOWN. The live ruleset and other repositories were not modified.
 
 A GET-only rehearsal on 2026-12-12 used an external copy of the intake
 pins for testing, without representing them as newly approved. The seven
