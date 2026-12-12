@@ -1,9 +1,11 @@
 """Compare a strict, versioned governance snapshot without writing settings."""
 import argparse
 import datetime
+import hashlib
 import json
 from pathlib import Path
 import re
+import sys
 
 HERE = Path(__file__).resolve().parent
 ORG = "CentralInfraResearch"
@@ -26,8 +28,15 @@ def load(path):
                       parse_constant=lambda _: require(False, "nonfinite"))
 
 
-def pins():
-    data = load(HERE / "revisions.json")
+def external(path):
+    resolved = Path(path).resolve(strict=True)
+    require(not resolved.is_relative_to(HERE.parent) and resolved.is_file(),
+            "operational inputs must be outside the governance checkout")
+    return resolved
+
+
+def pins(path=None):
+    data = load(external(path) if path is not None else HERE / "revisions.json")
     require(type(data) is dict and set(data) == set(REPOS), "revision allowlist")
     for sha in data.values():
         require(isinstance(sha, str) and re.fullmatch("[0-9a-f]{40}", sha), "revision")
@@ -50,6 +59,7 @@ def desired():
             "rules": [{"type": "deletion"}, {"type": "non_fast_forward"},
                       {"type": "pull_request", "parameters": {
                           "required_approving_review_count": 0,
+                          "allowed_merge_methods": ["merge", "squash", "rebase"],
                           "dismiss_stale_reviews_on_push": False,
                           "require_code_owner_review": False,
                           "require_last_push_approval": False,
@@ -225,10 +235,18 @@ def compare(name, row, sha, org_issue, policy):
     return dict(status=status, drift=sorted(set(drift)), unknown=sorted(gaps), plan=action)
 
 
-def audit(snapshot):
-    config, revisions = desired(), pins()
-    require(type(snapshot) is dict and set(snapshot) ==
-            {"version", "observed", "org", "repositories"}, "snapshot keys")
+def digest(data):
+    return hashlib.sha256(canonical(data).encode()).hexdigest()
+
+
+def audit(snapshot, revisions_path=None):
+    config, revisions = desired(), pins(revisions_path)
+    keys = {"version", "observed", "org", "repositories"}
+    if revisions_path is not None:
+        keys.add("operational_pins_sha256")
+    require(type(snapshot) is dict and set(snapshot) == keys, "snapshot keys")
+    if revisions_path is not None:
+        require(snapshot["operational_pins_sha256"] == digest(revisions), "revision binding")
     require(type(snapshot["version"]) is int and snapshot["version"] == 1, "version")
     shape(snapshot["observed"], str, "observed")
     require(datetime.datetime.fromisoformat(snapshot["observed"]).tzinfo is not None, "timezone")
@@ -253,8 +271,23 @@ def render(report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
+    parser.add_argument("--revisions", type=Path, help="reviewed external main SHA map")
+    parser.add_argument("--evidence", type=Path, help="independent read-back for one repo")
+    parser.add_argument("--review", type=Path, help="external SGZ evidence review record")
+    parser.add_argument("--as-of", help="explicit timezone-aware evaluation time")
     try:
-        report = audit(load(parser.parse_args().snapshot))
+        args = parser.parse_args()
+        snapshot = load(args.snapshot)
+        report = audit(snapshot, args.revisions)
+        if args.evidence or args.review or args.as_of is not None:
+            require(args.revisions and args.evidence and args.review and args.as_of,
+                    "operational revisions, evidence, review and as-of required together")
+            evidence = load(external(args.evidence))
+            review = load(external(args.review))
+            sys.path.insert(0, str(HERE))
+            from readiness import assess
+            name, result = assess(snapshot, args.revisions, evidence, review, args.as_of)
+            print(f"{name} repository preconditions: {result} (no authorization)")
     except (ValueError, OSError) as exc:
         parser.exit(3, f"Invalid inventory or manifest: {exc}\n")
     print(render(report))

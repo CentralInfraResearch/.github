@@ -1,12 +1,17 @@
 """One fixed GitHub.com GET inventory. Emit only selected governance fields."""
+import argparse
 import base64
 import datetime
 import json
 import re
+from pathlib import Path
 import subprocess
 import sys
 
-from audit import ORG, REPOS, pins
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from audit import ORG, REPOS, audit, desired, digest, load, pins, require
 
 
 def get(path):
@@ -124,10 +129,20 @@ def normalize(rule):
         if set(p) - flags - {"required_approving_review_count", "allowed_merge_methods",
                              "required_reviewers"}:
             raise Unavailable("unsupported")
-        return dict(type=kind, approvals=rule["parameters"]["required_approving_review_count"],
-                    extra=any(v for k, v in rule["parameters"].items()
-                              if k not in ("required_approving_review_count", "allowed_merge_methods")),
-                    merge="merge" in array(p.get("allowed_merge_methods", ["merge"])))
+        methods = array(p["allowed_merge_methods"])
+        if (not methods or any(m not in ("merge", "squash", "rebase") for m in methods)
+                or len(set(methods)) != len(methods)):
+            raise Unavailable("response")
+        count = p["required_approving_review_count"]
+        if type(count) is not int or count < 0:
+            raise Unavailable("response")
+        # No team-review requirements are modeled. Never flatten malformed
+        # or unmodeled records into a compliant empty set.
+        reviewers = array(p["required_reviewers"]) if "required_reviewers" in p else []
+        if reviewers:
+            raise Unavailable("unsupported")
+        return dict(type=kind, approvals=count, extra=any(p[k] for k in flags),
+                    merge="merge" in methods)
     if kind == "required_status_checks":
         p = rule["parameters"]
         if set(p) - {"required_status_checks", "strict_required_status_checks_policy",
@@ -162,15 +177,52 @@ def classic(repo):
     return dict(present=True, admins=data["enforce_admins"]["enabled"])
 
 
-def collect():
-    revisions = pins()
+def collect(revisions_path=None):
+    revisions = pins(revisions_path)
     org = observe(lambda: sorted(r["id"] for r in array(
         get(f"orgs/{ORG}/rulesets?per_page=100"))))
     repos = {name: inventory(name, revisions[name]) for name in REPOS}
-    return dict(version=1, org=org, repositories=repos,
-                observed=datetime.datetime.now(datetime.timezone.utc).isoformat())
+    snapshot = dict(version=1, org=org, repositories=repos, observed=now())
+    if revisions_path is not None:
+        snapshot["operational_pins_sha256"] = digest(revisions)
+    return snapshot
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def corroborate(snapshot, revisions_path, name):
+    """Independent, bounded second read. No owner record is generated."""
+    require(revisions_path is not None and name in REPOS, "operational scope")
+    audit(snapshot, revisions_path)
+    repo = f"repos/{ORG}/{name}"
+    branches = array(get(repo + "/branches?protected=false&per_page=100"))
+    main = [b for b in branches if b["name"] == "main"]
+    require(len(main) == 1, "main not uniquely observed in unprotected list")
+    observed = main[0]
+    return dict(version=1, repository=ORG + "/" + name,
+                snapshot_sha256=digest(snapshot), policy_sha256=digest(desired()),
+                unprotected=dict(name=observed["name"], protected=observed["protected"],
+                                 sha=observed["commit"]["sha"]),
+                local=rulesets(repo, False), inherited=rulesets(repo, True),
+                effective=effective(repo), observed=now())
 
 
 if __name__ == "__main__":
-    json.dump(collect(), sys.stdout, indent=2, sort_keys=True)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--revisions")
+    parser.add_argument("--corroborate", choices=REPOS)
+    parser.add_argument("--snapshot")
+    args = parser.parse_args()
+    try:
+        if args.corroborate or args.snapshot:
+            require(args.snapshot and args.corroborate and args.revisions,
+                    "corroboration requires snapshot, repo and external revisions")
+            result = corroborate(load(args.snapshot), args.revisions, args.corroborate)
+        else:
+            result = collect(args.revisions)
+    except (Unavailable, ValueError, OSError, KeyError, TypeError, subprocess.TimeoutExpired):
+        parser.exit(3, "Incomplete or invalid collection. No usable evidence.\n")
+    json.dump(result, sys.stdout, indent=2, sort_keys=True)
     print()

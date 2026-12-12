@@ -144,17 +144,22 @@ A proposed creation is conditional, never an apply command.
 
 ## Separate activation and recovery (AC06–07)
 
-1. **Stop now.** SGZ must inspect organization or enterprise policy through
-   an authorized alternative read or plan confirmation, and reconcile classic
-   settings via the UI. Retain dated evidence separately. If inputs remain
-   unexplained, postpone. Never override UNKNOWN by editing the snapshot.
+See [operational inputs and evidence](OPERATIONAL.md) for FIX-001.
+The frozen revision file is for historical comparison only.
+
+1. **Stop now.** Obtain external reviewed heads and collect fresh inventory.
+   For each target require the separately reviewed technical observations
+   described in OPERATIONAL.md. Keep any organization-wide UNKNOWN visible.
+   SGZ must assess residual risk, examine UI settings and postpone on
+   conflict. Never replace an API UNKNOWN with a human assertion.
 2. After proposal review, inventory new heads and recheck all policy layers,
    allowlist, workflow identities, PR triggers and recent successful runs.
    Preserve a sanitized before-state with rule IDs, enforcement and bypass
    details in restricted owner storage. Confirm an existing authorized owner
    can access settings and recover the account independently of main writes.
    Without a recovery path, stop. Obtain explicit SGZ authorization for
-   named repos, reviewed manifest revision, resolved gaps and recovery scope.
+   named repos, exact heads, reviewed policy digest, residual visibility
+   limits and recovery scope. Evidence review alone cannot authorize this.
 3. Pilot merkle-ci. Immediately before each change re-read the target and
    stop on any unexpected difference. SGZ manually creates only the reviewed
    ruleset. Record its ID. Re-read conditions, exclusions, enforcement,
@@ -173,7 +178,9 @@ A proposed creation is conditional, never an apply command.
    halt rollout. Under explicit recovery authority SGZ uses repository
    settings to disable only the newly recorded ruleset by ID, preserving
    unrelated rules. Restore the recorded prior enforcement state if needed.
-   Re-read every layer and confirm normal feature PR operation. Report any
+   Invalidate all pre-change evidence. Recollect using independently
+   verified current revisions and compare the prior and restored state.
+   Record disabled rulesets as residual drift. Confirm feature PR operation. Report any
    re-opened protection gap. If settings are inaccessible use the existing
    organization owner recovery route or GitHub Support. No bypass, new
    credential, forced update or automatic retry. Resume only after review.
