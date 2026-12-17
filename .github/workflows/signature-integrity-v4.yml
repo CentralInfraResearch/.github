@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: CentralInfraResearch/research-core
-          ref: 912cbbd8b7da69705d427f27eda24fce3ce17e86
+          ref: 837a113783e7ee05eb3e4488601f8662c7f4850f
           fetch-depth: 1
           persist-credentials: false
           path: trusted-core
