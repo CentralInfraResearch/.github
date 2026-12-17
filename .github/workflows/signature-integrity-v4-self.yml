@@ -8,53 +8,7 @@ on:
 permissions:
   contents: read
 jobs:
-  signature-integrity-v4-self:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  signature-integrity-v4:
+    uses: CentralInfraResearch/.github/.github/workflows/signature-integrity-v4.yml@46b957d63fefc2588023c5ed4fe878931e38302f
     permissions:
       contents: read
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          repository: CentralInfraResearch/research-core
-          ref: 912cbbd8b7da69705d427f27eda24fce3ce17e86
-          fetch-depth: 1
-          persist-credentials: false
-          path: trusted-core
-      - name: Verify exact event range with pinned Core verifier
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-          PUSH_AFTER: ${{ github.sha }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            base="$PR_BASE"
-            head="$PR_HEAD"
-          else
-            base="$PUSH_BEFORE"
-            head="$PUSH_AFTER"
-          fi
-          if [[ -z "$base" || -z "$head" || "$head" =~ ^0+$ ]]; then
-            echo "FAIL: exact event head is unavailable" >&2
-            exit 1
-          fi
-          if [[ "$base" =~ ^0+$ ]]; then
-            base="$(python3 - "$REPOSITORY" <<'PY'
-          import json, sys
-          policy = json.load(open("trusted-core/tools/signing-v4/activation-baselines.json", encoding="utf-8"))
-          print(policy["baselines"][sys.argv[1]])
-          PY
-          )"
-          fi
-          python3 -B trusted-core/tools/signing-v4/verify_range.py \
-            --repo . --base "$base" --head "$head" \
-            --trust-dir trusted-core/trust/cic-2026
