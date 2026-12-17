@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "status": "proposed-not-active",
+  "scope": [
+    "CentralInfraResearch/research-core",
+    "CentralInfraResearch/merkle-ci",
+    "CentralInfraResearch/semantic-primitives",
+    "CentralInfraResearch/semantic-state",
+    "CentralInfraResearch/verifiable-state-transitions",
+    "CentralInfraResearch/agentic-engineering",
+    "CentralInfraResearch/.github"
+  ],
+  "required_workflow": {
+    "repository": "CentralInfraResearch/.github",
+    "path": ".github/workflows/signature-integrity-v4.yml",
+    "source_revision": "PENDING_MERGED_IMMUTABLE_REVISION",
+    "status_context": "signature-integrity-v4"
+  },
+  "rules": {
+    "require_pull_request": true,
+    "required_status_checks_preserve_existing": true,
+    "block_force_pushes": true,
+    "block_deletions": true,
+    "required_merge_method": "merge",
+    "allow_bypass": false
+  },
+  "activation": "requires separate owner approval after acceptance testing"
+}

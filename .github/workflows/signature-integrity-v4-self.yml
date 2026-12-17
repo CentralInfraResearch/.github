@@ -1,0 +1,14 @@
+name: CIC v4 self repository integrity
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  signature-integrity-v4:
+    uses: CentralInfraResearch/.github/.github/workflows/signature-integrity-v4.yml@0ee8a6de64e6dfb5c25dd2487b0523c466dc4cff
+    permissions:
+      contents: read

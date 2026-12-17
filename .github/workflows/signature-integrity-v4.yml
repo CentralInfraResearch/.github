@@ -1,0 +1,84 @@
+name: CIC v4 signature integrity
+on:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: signature-integrity-v4-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  signature-integrity-v4:
+    name: signature-integrity-v4
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the exact subject revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+          path: subject
+      - name: Check out the pinned trusted Research Core verifier
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: CentralInfraResearch/research-core
+          ref: 837a113783e7ee05eb3e4488601f8662c7f4850f
+          fetch-depth: 1
+          persist-credentials: false
+          path: trusted-core
+      - name: Run trusted verifier regressions and mutation controls
+        working-directory: trusted-core
+        run: |
+          set -euo pipefail
+          python3 -B tests/test_signing_v4.py
+          python3 -B tools/signing-v4/mutations.py
+      - name: Verify the full introduced commit set with pinned trust
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REPOSITORY: ${{ github.repository }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+          PUSH_DELETED: ${{ github.event.deleted }}
+          MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+          MERGE_GROUP_HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" && "$PUSH_DELETED" == "true" ]]; then
+            echo "PASS: ref deletion introduces no commit content"
+            exit 0
+          fi
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="$PR_BASE"
+            head="$PR_HEAD"
+          elif [[ "$EVENT_NAME" == "merge_group" ]]; then
+            base="$MERGE_GROUP_BASE"
+            head="$MERGE_GROUP_HEAD"
+          else
+            base="$PUSH_BEFORE"
+            head="$PUSH_AFTER"
+          fi
+          if [[ -z "$base" || -z "$head" || "$head" =~ ^0+$ ]]; then
+            echo "FAIL: event does not provide an exact verifiable base/head pair" >&2
+            exit 1
+          fi
+          declared_repository="$(python3 -c 'import json; print(json.load(open("subject/tools/signing-v4/repository.json"))["repository"])')"
+          if [[ "$declared_repository" != "$REPOSITORY" ]]; then
+            echo "FAIL: subject repository identity differs from GitHub event identity" >&2
+            exit 1
+          fi
+          if [[ "$base" =~ ^0+$ ]]; then
+            base="$(python3 - "$REPOSITORY" <<'PY'
+          import json, sys
+          policy = json.load(open("trusted-core/tools/signing-v4/activation-baselines.json", encoding="utf-8"))
+          print(policy["baselines"][sys.argv[1]])
+          PY
+          )"
+          fi
+          python3 -B trusted-core/tools/signing-v4/verify_range.py \
+            --repo subject --base "$base" --head "$head" \
+            --trust-dir trusted-core/trust/cic-2026
