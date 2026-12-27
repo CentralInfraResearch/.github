@@ -13,6 +13,27 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SIGNING = ROOT / "tools" / "signing-v4"
+GIT_CONTEXT_KEYS = {
+    "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_SHALLOW_FILE",
+    "GIT_REPLACE_REF_BASE", "GIT_NAMESPACE", "GIT_PREFIX", "GIT_CEILING_DIRECTORIES",
+    "GIT_DISCOVERY_ACROSS_FILESYSTEM", "GIT_CONFIG", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS",
+}
+
+
+def isolated_git_env(*, overrides: dict[str, str] | None = None) -> dict[str, str]:
+    """Prevent runner or caller Git environment/config from redirecting verification."""
+    import os
+
+    env = os.environ.copy()
+    for key in list(env):
+        if key in GIT_CONTEXT_KEYS or key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")):
+            env.pop(key, None)
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_CONFIG_GLOBAL"] = os.devnull
+    if overrides:
+        env.update(overrides)
+    return env
 
 
 class VerificationError(RuntimeError):
@@ -22,7 +43,7 @@ class VerificationError(RuntimeError):
 def run_git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     proc = subprocess.run(
         ["git", "--no-replace-objects", "-C", str(repo), *args],
-        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env=isolated_git_env(), text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
     if check and proc.returncode:
         raise VerificationError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
@@ -61,7 +82,7 @@ def read_trust(trust_dir: Path) -> tuple[dict, bytes, bytes]:
 def _single(pattern: str, text: str, label: str) -> str:
     values = re.findall(pattern, text, flags=re.MULTILINE)
     if len(values) != 1 or not values[0].strip():
-        raise VerificationError(f"expected exactly one {label}")
+        raise VerificationError(f"expected exactly one {label}; observed {len(values)} match(es)")
     return values[0].strip()
 
 
@@ -115,7 +136,7 @@ def commit_tree(repo: Path, commit: str) -> str:
     return run_git(repo, "rev-parse", f"{commit}^{{tree}}").stdout.strip()
 
 
-def verify_one(repo: Path, commit: str, policy: dict, root_bytes: bytes, intermediate_bytes: bytes) -> str:
+def verify_one(repo: Path, commit: str, bundles: list[tuple[dict, bytes, bytes]]) -> str:
     parents = parent_ids(repo, commit)
     tree = commit_tree(repo, commit)
     if len(parents) > 1 and any(commit_tree(repo, parent) == tree for parent in parents):
@@ -126,14 +147,14 @@ def verify_one(repo: Path, commit: str, policy: dict, root_bytes: bytes, interme
     manifest = _single(r"^manifest = (\S+)$", message, "manifest version")
     if manifest != "cic-tree-manifest/v4":
         raise VerificationError(f"new commit is not signed with v4: {commit} ({manifest})")
+    policy, root_bytes, intermediate_bytes = select_bundle(bundles, signer_spki(message))
     verify_signer(message, policy, root_bytes, intermediate_bytes)
     # Use the pinned CIC verifier adjacent to this trusted wrapper, never a
     # copy supplied by the repository being inspected. GIT_DIR/GIT_WORK_TREE
     # keep the legacy script's git commands bound to the subject repository
     # even though it changes directory to its own toolchain root.
     git_dir = run_git(repo, "rev-parse", "--absolute-git-dir").stdout.strip()
-    env = dict(__import__("os").environ)
-    env.update({"GIT_DIR": git_dir, "GIT_WORK_TREE": str(repo)})
+    env = isolated_git_env(overrides={"GIT_DIR": git_dir, "GIT_WORK_TREE": str(repo)})
     proc = subprocess.run(
         ["bash", str(ROOT / "tools" / "verify-signatures.sh"), "--range", f"{commit}^!"],
         cwd=ROOT, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -157,15 +178,41 @@ def introduced_commits(repo: Path, base: str, head: str) -> list[str]:
     return run_git(repo, "rev-list", "--topo-order", head, "--not", base).stdout.split()
 
 
+def signer_spki(message: str) -> str:
+    cert_bytes = certificate_from_message(message)
+    pub_der = run_openssl(["x509", "-noout", "-pubkey"], stdin=cert_bytes)
+    return hashlib.sha256(run_openssl(["pkey", "-pubin", "-outform", "DER"], stdin=pub_der)).hexdigest()
+
+
+def read_trust_set(trust_root: Path) -> list[tuple[dict, bytes, bytes]]:
+    """Every pinned bundle under trust_root (one directory each, each with its own trust.json)."""
+    if (trust_root / "trust.json").exists():
+        return [read_trust(trust_root)]
+    bundles = []
+    for entry in sorted(trust_root.iterdir()):
+        bundles.append(read_trust(entry))
+    if not bundles:
+        raise VerificationError("no pinned trust bundle found")
+    return bundles
+
+
+def select_bundle(bundles: list[tuple[dict, bytes, bytes]], spki: str) -> tuple[dict, bytes, bytes]:
+    # Exactly one bundle may authorise a key; its own root and intermediate then verify the chain.
+    hits = [b for b in bundles if any(s["spki_sha256"] == spki for s in b[0]["authorized_signers"])]
+    if len(hits) != 1:
+        raise VerificationError(f"signer key matches {len(hits)} trust bundles: {spki}")
+    return hits[0]
+
+
 def verify_commits(repo: Path, commits: list[str], trust_dir: Path) -> dict[str, str]:
     if run_git(repo, "rev-parse", "--show-toplevel").stdout.strip() != str(repo.resolve()):
         raise VerificationError("repository path did not resolve exactly")
-    policy, root_bytes, intermediate_bytes = read_trust(trust_dir)
+    bundles = read_trust_set(trust_dir)
     result: dict[str, str] = {}
     for commit in commits:
         if commit in result:
             continue
-        result[commit] = verify_one(repo, commit, policy, root_bytes, intermediate_bytes)
+        result[commit] = verify_one(repo, commit, bundles)
     return result
 
 
@@ -174,7 +221,7 @@ def main() -> int:
     parser.add_argument("--repo", type=Path, default=Path.cwd())
     parser.add_argument("--base", required=True)
     parser.add_argument("--head", required=True)
-    parser.add_argument("--trust-dir", type=Path, default=SIGNING.parent.parent / "trust" / "cic-2026")
+    parser.add_argument("--trust-dir", type=Path, default=SIGNING.parent.parent / "trust")
     args = parser.parse_args()
     try:
         repo = args.repo.resolve(strict=True)

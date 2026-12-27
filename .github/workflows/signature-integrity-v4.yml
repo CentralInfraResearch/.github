@@ -25,7 +25,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: CentralInfraResearch/research-core
-          ref: 837a113783e7ee05eb3e4488601f8662c7f4850f
+          ref: f972315c951f77b48de8259c68fe48c157b585ae
           fetch-depth: 1
           persist-credentials: false
           path: trusted-core
@@ -81,4 +81,4 @@ jobs:
           fi
           python3 -B trusted-core/tools/signing-v4/verify_range.py \
             --repo subject --base "$base" --head "$head" \
-            --trust-dir trusted-core/trust/cic-2026
+            --trust-dir trusted-core/trust
