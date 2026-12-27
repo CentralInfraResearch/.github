@@ -9,6 +9,6 @@ permissions:
   contents: read
 jobs:
   signature-integrity-v4:
-    uses: CentralInfraResearch/.github/.github/workflows/signature-integrity-v4.yml@0ee8a6de64e6dfb5c25dd2487b0523c466dc4cff
+    uses: CentralInfraResearch/.github/.github/workflows/signature-integrity-v4.yml@37609dc3d685fc0551ff1068335d9c9d65dffc4a
     permissions:
       contents: read
