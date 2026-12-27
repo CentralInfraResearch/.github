@@ -58,6 +58,19 @@ The pinned root must be protected by the external reusable CI workflow and
 eventual ruleset; a repository-local copy alone is not an independent trust
 anchor against a PR that can change its own files.
 
+### Second bundle for the 2027 certificates (cic-2027)
+
+`trust/cic-2027/` holds the 2027 root, Developer CA and authorized signer with their own
+file-digest pins. The 2027 chain has a new root, so its signer key cannot be added to the
+`cic-2026` bundle. The trusted verifier (research-core, pinned in the reusable workflow by
+commit) selects, for each commit, the one bundle whose `authorized_signers` contains the
+signer SPKI and verifies the chain with that bundle's own root and intermediate. Zero or
+several matching bundles reject, and so does any non-bundle entry under `trust/`. The
+`cic-2026` bundle is unchanged. Expiry is not relaxed: a 2026-signed commit that is
+verified after 2026-12-31 13:22:39 UTC fails closed; verifying such history needs
+independent time evidence and is a separate item.
+
+
 ## Local hooks
 
 Run `bash tools/init-hooks.sh` in each worktree. Installation is idempotent and
